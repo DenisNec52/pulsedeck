@@ -2,7 +2,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")] // niente console in release
 
 mod app;
+mod knob;
+mod library_jobs;
+mod midi_ctl;
+mod settings;
 mod theme;
+mod ui_deck;
+mod ui_extras;
+mod ui_library;
+mod ui_mixer;
+mod waveform_view;
 mod widgets;
 
 fn main() -> eframe::Result {
@@ -10,7 +19,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("PulseDeck")
-            .with_inner_size([1100.0, 640.0])
+            .with_inner_size([1440.0, 880.0])
             .with_min_inner_size([720.0, 420.0]),
         ..Default::default()
     };

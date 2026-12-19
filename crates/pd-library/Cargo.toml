@@ -4,3 +4,12 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+rusqlite.workspace = true
+walkdir.workspace = true
+lofty.workspace = true
+dirs.workspace = true
+thiserror.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+hound.workspace = true

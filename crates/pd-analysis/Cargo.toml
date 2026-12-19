@@ -8,6 +8,8 @@ pd-core.workspace = true
 symphonia.workspace = true
 thiserror.workspace = true
 log.workspace = true
+realfft.workspace = true
+dirs.workspace = true
 
 [dev-dependencies]
 hound.workspace = true

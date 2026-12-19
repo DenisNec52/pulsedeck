@@ -11,16 +11,24 @@
 //!   UI ◀──Track vecchie── [ring buffer "spazzatura"] ◀── thread audio
 //! ```
 
+pub mod analysis;
 pub mod command;
 pub mod status;
 pub mod track;
 
-pub use command::Command;
+pub use analysis::{Analysis, Waveform};
+pub use command::{Command, EqBand, FxKind, XfCurve, XfSide};
 pub use status::{DeckStatus, SharedStatus};
 pub use track::Track;
 
 /// Numero massimo di deck che il motore gestisce (M2 ne usa 2, estendibile a 4).
 pub const MAX_DECKS: usize = 4;
+/// Hot cue per deck.
+pub const HOT_CUES: usize = 8;
+/// Slot effetto per deck.
+pub const FX_SLOTS: usize = 3;
+/// Pad del sampler.
+pub const SAMPLER_PADS: usize = 8;
 
 /// Identificatore di un deck: 0 = A, 1 = B, 2 = C, 3 = D.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -9,3 +9,5 @@ cpal.workspace = true
 rtrb.workspace = true
 log.workspace = true
 thiserror.workspace = true
+pd-dsp.workspace = true
+hound.workspace = true

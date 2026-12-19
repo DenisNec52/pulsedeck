@@ -10,7 +10,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 
-use crate::MAX_DECKS;
+use crate::{HOT_CUES, MAX_DECKS};
 
 #[derive(Default)]
 pub struct AtomicF64(AtomicU64);
@@ -51,8 +51,14 @@ impl AtomicF32 {
     }
 }
 
-/// Stato pubblico di un deck.
-#[derive(Default)]
+impl AtomicF64 {
+    pub fn new(v: f64) -> Self {
+        Self(AtomicU64::new(v.to_bits()))
+    }
+}
+
+/// Stato pubblico di un deck. Le posizioni "assenti" (hot cue vuoto,
+/// loop non impostato) valgono `f64::NAN`.
 pub struct DeckStatus {
     pub loaded: AtomicBool,
     pub playing: AtomicBool,
@@ -60,8 +66,41 @@ pub struct DeckStatus {
     pub position: AtomicF64,
     /// Durata del brano caricato, secondi.
     pub duration: AtomicF64,
-    /// Picco del segnale dell'ultimo buffer (per il VU), 0..1+.
+    /// Picco del segnale post-fader dell'ultimo intervallo (per il VU), 0..1+.
     pub peak: AtomicF32,
+    /// Variazione di tempo corrente (es. 0.02 = +2 %), nudge escluso.
+    pub tempo: AtomicF32,
+    /// BPM effettivi (BPM del brano × velocità); 0 se ignoti.
+    pub bpm: AtomicF32,
+    pub keylock: AtomicBool,
+    pub cue_point: AtomicF64,
+    pub hot_cues: [AtomicF64; HOT_CUES],
+    pub loop_start: AtomicF64,
+    pub loop_end: AtomicF64,
+    pub loop_active: AtomicBool,
+    /// Ascolto in cuffia attivo.
+    pub pfl: AtomicBool,
+}
+
+impl Default for DeckStatus {
+    fn default() -> Self {
+        Self {
+            loaded: AtomicBool::new(false),
+            playing: AtomicBool::new(false),
+            position: AtomicF64::new(0.0),
+            duration: AtomicF64::new(0.0),
+            peak: AtomicF32::default(),
+            tempo: AtomicF32::default(),
+            bpm: AtomicF32::default(),
+            keylock: AtomicBool::new(false),
+            cue_point: AtomicF64::new(0.0),
+            hot_cues: std::array::from_fn(|_| AtomicF64::new(f64::NAN)),
+            loop_start: AtomicF64::new(f64::NAN),
+            loop_end: AtomicF64::new(f64::NAN),
+            loop_active: AtomicBool::new(false),
+            pfl: AtomicBool::new(false),
+        }
+    }
 }
 
 /// Tutto lo stato condiviso; la UI lo tiene in un `Arc<SharedStatus>`.
@@ -70,10 +109,16 @@ pub struct SharedStatus {
     pub decks: [DeckStatus; MAX_DECKS],
     pub master_peak_l: AtomicF32,
     pub master_peak_r: AtomicF32,
+    /// Riduzione di guadagno applicata dal limiter (0 = nessuna, 1 = -∞).
+    pub limiter_reduction: AtomicF32,
     /// Frequenza della scheda audio in uso.
     pub device_sample_rate: AtomicU32,
     /// Messo a `true` dalla callback d'errore di cpal (es. device scollegato).
     pub device_error: AtomicBool,
+    /// Il registratore sta ricevendo audio.
+    pub recording: AtomicBool,
+    /// Frame persi dal registratore (disco troppo lento): dovrebbe restare 0.
+    pub recording_dropped: AtomicU64,
 }
 
 impl SharedStatus {

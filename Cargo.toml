@@ -10,6 +10,9 @@ edition = "2024"
 pd-core = { path = "crates/pd-core" }
 pd-engine = { path = "crates/pd-engine" }
 pd-analysis = { path = "crates/pd-analysis" }
+pd-dsp = { path = "crates/pd-dsp" }
+pd-library = { path = "crates/pd-library" }
+pd-midi = { path = "crates/pd-midi" }
 cpal = "0.18"
 symphonia = { version = "0.6", features = ["all"] }
 eframe = "0.38"
@@ -20,6 +23,14 @@ thiserror = "2"
 log = "0.4"
 env_logger = "0.11"
 hound = "3"
+realfft = "3.5"
+rusqlite = { version = "0.44", features = ["bundled"] }
+lofty = "0.26"
+walkdir = "3"
+midir = "0.11"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+dirs = "7"
 
 # Anche in debug ottimizziamo le dipendenze: la decodifica e il DSP
 # non ottimizzati sono 10-50 volte più lenti e causerebbero buchi nell'audio.
