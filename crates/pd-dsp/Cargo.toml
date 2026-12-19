@@ -1,0 +1,6 @@
+[package]
+name = "pd-dsp"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

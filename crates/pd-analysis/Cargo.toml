@@ -1,0 +1,13 @@
+[package]
+name = "pd-analysis"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+pd-core.workspace = true
+symphonia.workspace = true
+thiserror.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+hound.workspace = true

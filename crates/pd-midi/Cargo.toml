@@ -1,0 +1,6 @@
+[package]
+name = "pd-midi"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

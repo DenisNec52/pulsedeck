@@ -1,0 +1,6 @@
+[package]
+name = "pd-library"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

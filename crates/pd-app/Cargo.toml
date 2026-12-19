@@ -1,0 +1,18 @@
+[package]
+name = "pd-app"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "pulsedeck"
+path = "src/main.rs"
+
+[dependencies]
+pd-core.workspace = true
+pd-engine.workspace = true
+pd-analysis.workspace = true
+eframe.workspace = true
+rfd.workspace = true
+crossbeam-channel.workspace = true
+log.workspace = true
+env_logger.workspace = true

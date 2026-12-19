@@ -1,0 +1,11 @@
+[package]
+name = "pd-engine"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+pd-core.workspace = true
+cpal.workspace = true
+rtrb.workspace = true
+log.workspace = true
+thiserror.workspace = true

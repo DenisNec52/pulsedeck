@@ -1,0 +1,30 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+pd-core = { path = "crates/pd-core" }
+pd-engine = { path = "crates/pd-engine" }
+pd-analysis = { path = "crates/pd-analysis" }
+cpal = "0.18"
+symphonia = { version = "0.6", features = ["all"] }
+eframe = "0.38"
+rtrb = "0.4"
+crossbeam-channel = "0.5"
+rfd = "0.18"
+thiserror = "2"
+log = "0.4"
+env_logger = "0.11"
+hound = "3"
+
+# Anche in debug ottimizziamo le dipendenze: la decodifica e il DSP
+# non ottimizzati sono 10-50 volte più lenti e causerebbero buchi nell'audio.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev]
+opt-level = 1
