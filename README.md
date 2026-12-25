@@ -1,13 +1,42 @@
 # PulseDeck
 
-App DJ nativa per Windows scritta in Rust: 2 deck, mixer con EQ/filtro/limiter, BPM e tonalità automatici, sync, loop, hot cue, keylock, 3 effetti per deck, sampler a 8 pad, libreria con ricerca e playlist, cuffia (PFL), registrazione WAV, controller MIDI con MIDI learn.
+App DJ nativa per Windows, scritta in Rust: due deck, mixer, effetti e libreria musicale, con un motore audio in tempo reale.
+
+*Native Windows DJ app written in Rust, with a real-time audio engine.*
+
+## Cosa fa
+
+- **Deck:** sync, loop, hot cue, cambio di velocità senza cambiare tonalità
+- **Mixer:** equalizzatore a 3 bande, filtro, limiter, 3 effetti per deck
+- **Analisi:** BPM, tonalità e forma d'onda calcolati in automatico
+- **Libreria:** scansione delle cartelle, ricerca, playlist e cronologia su SQLite
+- **Altro:** sampler a 8 pad, preascolto in cuffia, registrazione WAV, controller MIDI configurabili
+
+## Scelte tecniche
+
+- **Audio senza attese.** Il thread audio non alloca memoria, non usa lock e non legge file: riceve i comandi dall'interfaccia tramite una coda senza lock.
+- **Niente click.** Ogni parametro audio cambia con una rampa graduale.
+- **Sette moduli separati.** Motore, elaborazione del suono, analisi, libreria, MIDI, tipi condivisi e interfaccia sono crate indipendenti.
+
+| Crate | Compito |
+|---|---|
+| `pd-core` | tipi condivisi |
+| `pd-engine` | thread audio, deck, registrazione |
+| `pd-dsp` | filtri, effetti, limiter, time-stretch |
+| `pd-analysis` | decodifica, BPM, tonalità, forma d'onda |
+| `pd-library` | libreria SQLite |
+| `pd-midi` | controller MIDI |
+| `pd-app` | interfaccia (egui) |
+
+Dettagli in [ARCHITECTURE.md](ARCHITECTURE.md). Gli algoritmi sono spiegati passo per passo in [`docs/`](docs), da `LEARN-M1.md` a `LEARN-M8.md`.
 
 ## Compilare ed eseguire
 
-Serve Rust (stable, MSVC) con i Build Tools di Visual Studio.
+Serve Rust stable (MSVC) con i Build Tools di Visual Studio.
 
-```
+```bash
 cargo run -p pd-app --release
+cargo test --workspace      # 91 test
 ```
 
 L'eseguibile finisce in `target/release/pulsedeck.exe`.
@@ -35,5 +64,10 @@ L'eseguibile finisce in `target/release/pulsedeck.exe`.
 - Mapping MIDI: `%APPDATA%\PulseDeck\midi\`.
 - Registrazioni: `Musica\PulseDeck\PulseDeck_AAAAMMGG_HHMMSS.wav` (ora UTC).
 
-## Per imparare
-`docs/LEARN-M1.md` … `LEARN-M8.md` spiegano gli algoritmi (audio in tempo reale, filtri, BPM, WSOLA, effetti, SQLite, MIDI). Architettura in `ARCHITECTURE.md`.
+## Stato
+
+Prima versione completa, circa 9.900 righe di Rust. Restano da provare a fondo con brani e hardware reali: precisione dei BPM, resa degli effetti, controller MIDI e cuffia su una seconda scheda audio.
+
+## Come è stato sviluppato
+
+Progetto personale realizzato con agenti AI: ho definito requisiti e criteri di accettazione, diviso il lavoro tra i modelli e verificato i risultati con revisioni e test automatici.
