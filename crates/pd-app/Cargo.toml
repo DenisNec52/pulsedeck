@@ -22,3 +22,4 @@ pd-dsp.workspace = true
 serde.workspace = true
 toml.workspace = true
 dirs.workspace = true
+chrono.workspace = true

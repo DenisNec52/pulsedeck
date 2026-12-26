@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use chrono::{Local, TimeZone};
 use eframe::egui::{self, Align2, Color32, FontId, Id, Rect, Sense, Stroke, Vec2};
 use pd_library::{Library, SortBy, TrackRow};
 
@@ -72,6 +73,7 @@ pub struct LibraryPanel {
     last_reload: Instant,
     scan_progress: Option<(usize, usize)>,
     analysis_progress: Option<(usize, usize)>,
+    analysis_restart_pending: bool,
     error: Option<String>,
     status: Option<String>,
 }
@@ -101,6 +103,7 @@ impl LibraryPanel {
             last_reload: Instant::now(),
             scan_progress: None,
             analysis_progress: None,
+            analysis_restart_pending: false,
             error: None,
             status: None,
         }
@@ -184,7 +187,8 @@ impl LibraryPanel {
                                 "Scansione: {} trovati, {} nuovi, {} aggiornati, {} falliti",
                                 r.found, r.added, r.updated, r.failed
                             ));
-                            self.start_analysis_of_unanalyzed(lib, db_path, ctx);
+                            // Dopo "Annulla" l'analisi non deve partire da sola.
+                            self.analysis_restart_pending = !self.jobs.scan_cancelled();
                         }
                         Err(e) => self.error = Some(e),
                     }
@@ -196,6 +200,11 @@ impl LibraryPanel {
                     self.dirty = true;
                 }
             }
+        }
+        // Fuori dal ciclo: AnalysisDone arriva un attimo prima che il thread risulti fermo,
+        // quindi si riprova a ogni fotogramma finché non è libero.
+        if take_analysis_restart(&mut self.analysis_restart_pending, self.jobs.is_analyzing()) {
+            self.start_analysis_of_unanalyzed(lib, db_path, ctx);
         }
     }
 
@@ -325,6 +334,7 @@ impl LibraryPanel {
             }
             if busy && ui.button("Annulla").clicked() {
                 self.jobs.cancel();
+                self.analysis_restart_pending = false;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.colored_label(TEXT_DIM, format!("{} brani", self.total));
@@ -615,8 +625,46 @@ fn format_dur(secs: f64) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
-/// Ora HH:MM (UTC: senza crate di calendario non si conosce il fuso locale).
+/// Ora HH:MM nel fuso locale relativo alla data dell'evento.
 fn format_hhmm(unix: i64) -> String {
-    let m = unix.rem_euclid(86_400) / 60;
-    format!("{:02}:{:02}", m / 60, m % 60)
+    Local.timestamp_opt(unix, 0).single().map_or_else(|| "--:--".into(), format_hhmm_at)
+}
+
+fn format_hhmm_at<Tz: chrono::TimeZone>(at: chrono::DateTime<Tz>) -> String
+where
+    Tz::Offset: std::fmt::Display,
+{
+    at.format("%H:%M").to_string()
+}
+
+/// Vero una sola volta, quando c'è un'analisi in coda e nessuna in corso.
+fn take_analysis_restart(pending: &mut bool, analyzing: bool) -> bool {
+    let restart = *pending && !analyzing;
+    if restart {
+        *pending = false;
+    }
+    restart
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{format_hhmm_at, take_analysis_restart};
+    use chrono::{FixedOffset, TimeZone, Utc};
+
+    #[test]
+    fn ora_evento_formattata_nel_fuso_passato() {
+        let zone = FixedOffset::west_opt(4 * 3600).unwrap();
+        let at = Utc.with_ymd_and_hms(2024, 11, 3, 6, 15, 0).unwrap().with_timezone(&zone);
+        assert_eq!(format_hhmm_at(at), "02:15");
+    }
+
+    #[test]
+    fn ripartenza_una_volta_sola_e_mai_persa() {
+        let mut pending = true;
+        // Analisi ancora in corso: la richiesta resta in coda.
+        assert!(!take_analysis_restart(&mut pending, true));
+        assert!(pending);
+        assert!(take_analysis_restart(&mut pending, false));
+        assert!(!take_analysis_restart(&mut pending, false));
+    }
 }

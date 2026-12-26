@@ -62,7 +62,7 @@ L'eseguibile finisce in `target/release/pulsedeck.exe`.
 ## Dove salva i dati
 - Impostazioni e libreria: `%APPDATA%\PulseDeck\` (`settings.toml`, `library.db`).
 - Mapping MIDI: `%APPDATA%\PulseDeck\midi\`.
-- Registrazioni: `Musica\PulseDeck\PulseDeck_AAAAMMGG_HHMMSS.wav` (ora UTC).
+- Registrazioni: `Musica\PulseDeck\PulseDeck_AAAAMMGG_HHMMSS.wav` (ora locale).
 
 ## Stato
 

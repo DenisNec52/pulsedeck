@@ -145,6 +145,11 @@ impl Jobs {
         self.scanning.load(Ordering::SeqCst)
     }
 
+    /// Vero se l'ultima scansione è stata annullata dall'utente.
+    pub fn scan_cancelled(&self) -> bool {
+        self.cancel_scan.load(Ordering::SeqCst)
+    }
+
     pub fn is_analyzing(&self) -> bool {
         self.analyzing.load(Ordering::SeqCst)
     }
