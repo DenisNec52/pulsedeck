@@ -1,4 +1,5 @@
-//! Mixer centrale: trim, EQ con kill, filtro, fader, crossfader, master.
+//! Mixer centrale: trim, EQ con kill, filtro, fader, master; il crossfader
+//! sta nella barra fissa in basso (vedi app.rs).
 
 use eframe::egui::{self, RichText, vec2};
 use pd_core::{Command, DeckId, EqBand, XfCurve, XfSide};
@@ -9,54 +10,66 @@ use crate::{theme, widgets};
 
 const BANDS: [(EqBand, &str); 3] = [(EqBand::High, "ALTI"), (EqBand::Mid, "MEDI"), (EqBand::Low, "BASSI")];
 
+/// Altezza del canale senza il fader (etichetta, manopole, CUE, A/T/B, margini).
+const FIXED_H: f32 = 304.0;
+
 pub fn mixer_panel(app: &mut PulseDeckApp, ui: &mut egui::Ui) {
-    egui::Frame::new().fill(theme::BG).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
+    // Il fader si accorcia quando lo spazio verticale manca.
+    let fader_h = (ui.available_height() - FIXED_H).clamp(60.0, 160.0);
+    egui::Frame::new().fill(theme::BG).corner_radius(8.0).inner_margin(8.0).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal_top(|ui| {
-            channel_strip(app, ui, 0);
+            ui.spacing_mut().item_spacing.x = 4.0;
+            channel_strip(app, ui, 0, fader_h);
             ui.separator();
-            master_strip(app, ui);
+            master_strip(app, ui, fader_h);
             ui.separator();
-            channel_strip(app, ui, 1);
+            channel_strip(app, ui, 1, fader_h);
         });
-        ui.add_space(8.0);
-        crossfader_row(app, ui);
     });
 }
 
-fn channel_strip(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize) {
+fn channel_strip(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize, fader_h: f32) {
     let id = DeckId(idx as u8);
     ui.vertical(|ui| {
-        ui.set_width(70.0);
+        ui.set_width(86.0);
         ui.vertical_centered(|ui| {
             ui.label(RichText::new(id.letter().to_string()).strong().color(theme::ACCENT));
 
             let ch = &mut app.channels[idx];
             let mut cmds = Vec::new();
-            if knob(ui, &mut ch.trim, 0.5, "TRIM", theme::TEXT_DIM).changed() {
-                cmds.push(Command::SetTrim(id, ch.trim_gain()));
-            }
+            // TRIM e FILTRO affiancati per risparmiare altezza.
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                if knob(ui, &mut ch.trim, 0.5, "TRIM", theme::TEXT_DIM).changed() {
+                    cmds.push(Command::SetTrim(id, ch.trim_gain()));
+                }
+                if knob(ui, &mut ch.filter, 0.5, "FILTRO", theme::WARN).changed() {
+                    cmds.push(Command::SetFilter(id, ch.filter));
+                }
+            });
             for (band, name) in BANDS {
                 let b = band as usize;
                 let color = if ch.kill[b] { theme::CLIP } else { theme::ACCENT };
-                if knob(ui, &mut ch.eq[b], 0.5, name, color).changed() {
-                    cmds.push(Command::SetEq(id, band, ch.eq[b]));
-                }
-                // Kill: un clic spegne/riaccende la banda.
-                let kill = egui::Button::new(RichText::new("KILL").size(9.0)).selected(ch.kill[b]).min_size(vec2(40.0, 14.0));
-                if ui.add(kill).clicked() {
-                    ch.kill[b] = !ch.kill[b];
-                    cmds.push(Command::SetEqKill(id, band, ch.kill[b]));
-                }
-            }
-            if knob(ui, &mut ch.filter, 0.5, "FILTRO", theme::WARN).changed() {
-                cmds.push(Command::SetFilter(id, ch.filter));
+                ui.horizontal(|ui| {
+                    if knob(ui, &mut ch.eq[b], 0.5, name, color).changed() {
+                        cmds.push(Command::SetEq(id, band, ch.eq[b]));
+                    }
+                    // Kill accanto alla manopola: un clic spegne/riaccende la banda.
+                    let kill = egui::Button::new(RichText::new("KILL").size(9.0)).selected(ch.kill[b]).min_size(vec2(36.0, 22.0));
+                    if ui.add(kill).clicked() {
+                        ch.kill[b] = !ch.kill[b];
+                        cmds.push(Command::SetEqKill(id, band, ch.kill[b]));
+                    }
+                });
             }
 
             ui.horizontal(|ui| {
-                widgets::vu_meter(ui, ch.vu);
+                ui.add_space(14.0);
+                ui.spacing_mut().slider_width = fader_h;
+                widgets::vu_meter(ui, ch.vu, fader_h);
                 let fader = egui::Slider::new(&mut ch.fader, 0.0..=1.0).vertical().show_value(false);
-                if ui.add_sized(vec2(30.0, 160.0), fader).changed() {
+                if ui.add_sized(vec2(30.0, fader_h), fader).changed() {
                     cmds.push(Command::SetFader(id, ch.fader));
                 }
             });
@@ -87,30 +100,33 @@ fn channel_strip(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize) {
     });
 }
 
-fn master_strip(app: &mut PulseDeckApp, ui: &mut egui::Ui) {
+fn master_strip(app: &mut PulseDeckApp, ui: &mut egui::Ui, fader_h: f32) {
     ui.vertical_centered(|ui| {
         ui.set_width(100.0);
         ui.label(RichText::new("MASTER").strong().color(theme::TEXT_DIM));
         ui.horizontal(|ui| {
-            widgets::vu_meter(ui, app.master_vu[0]);
-            widgets::vu_meter(ui, app.master_vu[1]);
-            let resp = ui.add_sized(vec2(30.0, 160.0), egui::Slider::new(&mut app.settings.master_volume, 0.0..=1.5).vertical().show_value(false));
+            ui.add_space(12.0);
+            ui.spacing_mut().slider_width = fader_h;
+            widgets::vu_meter(ui, app.master_vu[0], fader_h);
+            widgets::vu_meter(ui, app.master_vu[1], fader_h);
+            let resp = ui.add_sized(vec2(30.0, fader_h), egui::Slider::new(&mut app.settings.master_volume, 0.0..=1.5).vertical().show_value(false));
             if resp.changed() {
                 let v = app.settings.master_volume;
                 app.send(Command::SetMasterVolume(v));
             }
         });
         ui.label(RichText::new(format!("{:+.1} dB", 20.0 * app.settings.master_volume.max(1e-4).log10())).monospace());
-        ui.add_space(6.0);
+        ui.add_space(4.0);
         let lim = egui::Button::new("LIMITER").selected(app.settings.limiter);
         if ui.add(lim).on_hover_text("Limiter sul master: impedisce la saturazione").clicked() {
             app.settings.limiter = !app.settings.limiter;
             let on = app.settings.limiter;
             app.send(Command::SetLimiter(on));
         }
-        ui.add_space(6.0);
+        ui.add_space(4.0);
         ui.label(RichText::new("CUFFIA").color(theme::TEXT_DIM).size(11.0));
         ui.horizontal(|ui| {
+            ui.add_space(4.0);
             if knob(ui, &mut app.settings.cue_mix, 0.0, "CUE/MST", theme::ACCENT).changed() {
                 let v = app.settings.cue_mix;
                 app.send(Command::SetCueMix(v));
@@ -128,11 +144,14 @@ fn master_strip(app: &mut PulseDeckApp, ui: &mut egui::Ui) {
     });
 }
 
-fn crossfader_row(app: &mut PulseDeckApp, ui: &mut egui::Ui) {
+pub fn crossfader_row(app: &mut PulseDeckApp, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.label("A");
-        let w = ui.available_width() - 110.0;
+        let w = (ui.available_width() - 110.0).max(100.0);
+        ui.spacing_mut().slider_width = w;
         let resp = ui.add_sized(vec2(w, 20.0), egui::Slider::new(&mut app.crossfader, -1.0..=1.0).show_value(false));
+        // Posizione ricordata per il test di layout.
+        ui.data_mut(|d| d.insert_temp(egui::Id::unique("crossfader_rect"), resp.rect));
         if resp.double_clicked() {
             app.crossfader = 0.0;
         }

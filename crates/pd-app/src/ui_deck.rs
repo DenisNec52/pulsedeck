@@ -26,6 +26,9 @@ const HOT_CUE_LABELS: [&str; HOT_CUES] = ["1", "2", "3", "4", "5", "6", "7", "8"
 const LOOP_SIZES: [(f32, &str); 9] =
     [(0.125, "1/8"), (0.25, "1/4"), (0.5, "1/2"), (1.0, "1"), (2.0, "2"), (4.0, "4"), (8.0, "8"), (16.0, "16"), (32.0, "32")];
 
+/// Altezza della colonna deck + effetti con le misure compatte.
+const DECK_MIN_H: f32 = 450.0;
+
 /// Istantanea dello stato audio del deck, letta una volta per frame.
 struct Snap {
     loaded: bool,
@@ -62,12 +65,16 @@ pub fn deck_panel(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize) {
     let id = app.decks[idx].id;
     let s = snapshot(app, id);
     let mut cmds: Vec<Command> = Vec::new();
+    // Spazio oltre il minimo: waveform e pitch crescono solo se ce n'è.
+    let extra = (ui.available_height() - DECK_MIN_H).max(0.0);
+    let wave_h = 84.0 + (extra * 0.5).min(26.0);
+    let pitch_h = 72.0 + (extra * 0.5).min(48.0);
 
     let frame = egui::Frame::new().fill(theme::BG).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
         ui.set_width(ui.available_width());
         header(app, ui, idx, &s);
         ui.add_space(4.0);
-        waveforms(app, ui, idx, &s, &mut cmds);
+        waveforms(app, ui, idx, &s, wave_h, &mut cmds);
         ui.add_space(4.0);
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
@@ -80,7 +87,7 @@ pub fn deck_panel(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize) {
             ui.add_space(6.0);
             jog(app, ui, idx, &s, &mut cmds);
             ui.add_space(6.0);
-            pitch(app, ui, idx, &s, &mut cmds);
+            pitch(app, ui, idx, &s, pitch_h, &mut cmds);
         });
     });
     // Drag & drop dalla libreria: rilasciare un brano sul deck lo carica.
@@ -133,14 +140,14 @@ fn markers(s: &Snap) -> Vec<Marker> {
     m
 }
 
-fn waveforms(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize, s: &Snap, cmds: &mut Vec<Command>) {
+fn waveforms(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize, s: &Snap, wave_h: f32, cmds: &mut Vec<Command>) {
     let id = app.decks[idx].id;
     let markers = markers(s);
     let loop_region = s.loop_region.filter(|_| s.loop_active);
     let d = &mut app.decks[idx];
     match &d.analysis {
         Some(a) if !a.waveform.is_empty() => {
-            let resp = waveform_view::scrolling(ui, &a.waveform, s.pos, d.zoom, a.bpm, a.first_beat, &markers, loop_region, 110.0);
+            let resp = waveform_view::scrolling(ui, &a.waveform, s.pos, d.zoom, a.bpm, a.first_beat, &markers, loop_region, wave_h);
             // Rotella sulla waveform = zoom.
             if resp.hovered() {
                 let wheel = ui.input(|i| i.smooth_scroll_delta.y);
@@ -148,7 +155,7 @@ fn waveforms(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize, s: &Snap, cm
                     d.zoom = (d.zoom * (1.0 - wheel as f64 * 0.002)).clamp(2.0, 32.0);
                 }
             }
-            if let Some(t) = waveform_view::overview(ui, &a.waveform, s.dur, s.pos, &markers, loop_region, 36.0)
+            if let Some(t) = waveform_view::overview(ui, &a.waveform, s.dur, s.pos, &markers, loop_region, 30.0)
                 && s.loaded
             {
                 cmds.push(Command::Seek(id, t));
@@ -156,7 +163,7 @@ fn waveforms(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize, s: &Snap, cm
         }
         _ => {
             // Senza analisi: barra di avanzamento semplice.
-            ui.add_space(110.0 - 26.0);
+            ui.add_space(wave_h - 26.0);
             let frac = if s.dur > 0.0 { (s.pos / s.dur) as f32 } else { 0.0 };
             if let Some(f) = widgets::seek_bar(ui, frac, &mut d.seek_preview)
                 && s.loaded
@@ -311,7 +318,7 @@ fn jog(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize, s: &Snap, cmds: &m
     }
 }
 
-fn pitch(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize, s: &Snap, cmds: &mut Vec<Command>) {
+fn pitch(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize, s: &Snap, pitch_h: f32, cmds: &mut Vec<Command>) {
     let d = &mut app.decks[idx];
     let id = d.id;
     ui.vertical_centered(|ui| {
@@ -325,7 +332,8 @@ fn pitch(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize, s: &Snap, cmds: 
         // Slider invertito come sui giradischi: in basso = più veloce.
         let mut v = -d.tempo / range;
         let slider = egui::Slider::new(&mut v, -1.0..=1.0).vertical().show_value(false);
-        let resp = ui.add_sized(vec2(28.0, 120.0), slider);
+        ui.spacing_mut().slider_width = pitch_h;
+        let resp = ui.add_sized(vec2(28.0, pitch_h), slider);
         if resp.double_clicked() {
             v = 0.0;
         }

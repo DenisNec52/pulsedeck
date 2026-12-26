@@ -608,6 +608,20 @@ impl eframe::App for PulseDeckApp {
             }
         }
 
+        self.layout(ui);
+
+        if self.show_midi {
+            midi_ctl::window(self, ui.ctx());
+        }
+
+        // Ridisegna regolarmente per far muovere tempo e VU (~60 fps).
+        ui.ctx().request_repaint_after(Duration::from_millis(16));
+    }
+}
+
+impl PulseDeckApp {
+    /// Disposizione dei pannelli (separata da `ui` per poterla provare senza finestra).
+    fn layout(&mut self, ui: &mut egui::Ui) {
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
 
         // La tabella riempie lo spazio disponibile: senza un limite il pannello
@@ -620,12 +634,33 @@ impl eframe::App for PulseDeckApp {
                 Some(lib) => self.library_panel.show(ui, lib, &self.db_path),
                 None => {
                     ui.colored_label(theme::WARN, "Libreria non disponibile.");
+                    ui.allocate_space(ui.available_size());
                     Vec::new()
                 }
             };
             self.library_actions(actions, &ctx);
         });
         self.settings.library_height = resp.response.rect.height().round();
+
+        // Crossfader e sampler in una barra fissa: sempre visibili, senza scorrere.
+        egui::Panel::bottom("mixbar").resizable(false).show(ui, |ui| {
+            if ui.available_width() >= 1200.0 {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(780.0);
+                        ui_extras::sampler_panel(self, ui);
+                    });
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        ui.add_space(6.0);
+                        ui_mixer::crossfader_row(self, ui);
+                    });
+                });
+            } else {
+                ui_mixer::crossfader_row(self, ui);
+                ui_extras::sampler_panel(self, ui);
+            }
+        });
 
         egui::CentralPanel::default().show(ui, |ui| {
             if let Some(msg) = self.message.clone() {
@@ -640,9 +675,9 @@ impl eframe::App for PulseDeckApp {
                 });
                 ui.add_space(4.0);
             }
-            egui::ScrollArea::both().show(ui, |ui| {
+            let scroll = egui::ScrollArea::both().show(ui, |ui| {
                 // Layout: deck A | mixer | deck B
-                let mixer_w = 300.0;
+                let mixer_w = 320.0;
                 // 80 px = margini interni dei riquadri (2×10 per pannello) + spaziature.
                 let deck_w = ((ui.available_width() - mixer_w - 80.0) / 2.0).max(300.0);
                 ui.horizontal_top(|ui| {
@@ -654,7 +689,6 @@ impl eframe::App for PulseDeckApp {
                     ui.vertical(|ui| {
                         ui.set_width(mixer_w);
                         ui_mixer::mixer_panel(self, ui);
-                        ui_extras::sampler_panel(self, ui);
                     });
                     ui.vertical(|ui| {
                         ui.set_width(deck_w);
@@ -663,13 +697,73 @@ impl eframe::App for PulseDeckApp {
                     });
                 });
             });
+            // Misure per il test di layout: contenuto e area visibile.
+            let sizes = (scroll.content_size, scroll.inner_rect.size());
+            ui.data_mut(|d| d.insert_temp(egui::Id::unique("scroll_sizes"), sizes));
         });
+    }
+}
 
-        if self.show_midi {
-            midi_ctl::window(self, ui.ctx());
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// App senza motore audio né libreria; non legge né salva le impostazioni.
+    fn finta() -> PulseDeckApp {
+        let settings = Settings::default();
+        let (load_tx, load_rx) = crossbeam_channel::unbounded();
+        PulseDeckApp {
+            saved_settings: settings.clone(),
+            last_settings_check: Instant::now(),
+            decks: (0..DECKS).map(|i| DeckUi::new(i, &settings)).collect(),
+            midi: midi_ctl::MidiState::new(&settings),
+            settings,
+            engine: None,
+            devices: Vec::new(),
+            load_tx,
+            load_rx,
+            channels: vec![ChannelUi::new(XfSide::A), ChannelUi::new(XfSide::B)],
+            crossfader: 0.0,
+            master_vu: [0.0; 2],
+            limiter_vu: 0.0,
+            pad_names: std::array::from_fn(|i| pd_dsp::sounds::PAD_NAMES[i].to_string()),
+            message: None,
+            library: None,
+            db_path: PathBuf::new(),
+            library_panel: LibraryPanel::new(),
+            show_midi: false,
         }
+    }
 
-        // Ridisegna regolarmente per far muovere tempo e VU (~60 fps).
-        ui.ctx().request_repaint_after(Duration::from_millis(16));
+    /// Disegna il layout in una finestra finta; restituisce crossfader, contenuto e area visibile.
+    fn misura(larghezza: f32, altezza: f32) -> (egui::Rect, egui::Rect, egui::Vec2, egui::Vec2) {
+        let mut app = finta();
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(larghezza, altezza));
+        // Più passaggi: i pannelli si assestano dopo il primo.
+        for _ in 0..4 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            ctx.run_ui(input, |ui| app.layout(ui)).textures_delta.clear();
+        }
+        let xf = ctx.data(|d| d.get_temp(egui::Id::unique("crossfader_rect"))).expect("crossfader");
+        let (content, view) = ctx.data(|d| d.get_temp(egui::Id::unique("scroll_sizes"))).expect("misure");
+        (screen, xf, content, view)
+    }
+
+    #[test]
+    fn a_1440x880_niente_scorrimento() {
+        let (screen, xf, content, view) = misura(1440.0, 880.0);
+        assert!(screen.contains_rect(xf), "crossfader fuori schermo: {xf:?}");
+        assert!(content.y <= view.y + 0.5, "serve scorrere in verticale: {content:?} > {view:?}");
+        assert!(content.x <= view.x + 0.5, "serve scorrere in orizzontale: {content:?} > {view:?}");
+    }
+
+    #[test]
+    fn crossfader_visibile_anche_in_finestre_piccole() {
+        for (w, h) in [(1440.0, 600.0), (1200.0, 700.0), (1000.0, 600.0), (720.0, 420.0)] {
+            let (screen, xf, ..) = misura(w, h);
+            assert!(screen.contains_rect(xf), "{w}x{h}: crossfader fuori schermo: {xf:?}");
+        }
     }
 }

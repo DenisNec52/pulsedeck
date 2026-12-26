@@ -37,8 +37,8 @@ pub fn seek_bar(ui: &mut egui::Ui, fraction: f32, preview: &mut Option<f32>) -> 
 
 /// VU meter verticale con caduta lenta (ballistica): `level` viene già
 /// smussato dal chiamante, qui si disegna solo.
-pub fn vu_meter(ui: &mut egui::Ui, level: f32) {
-    let (rect, _) = ui.allocate_exact_size(vec2(14.0, 160.0), Sense::hover());
+pub fn vu_meter(ui: &mut egui::Ui, level: f32, height: f32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(14.0, height), Sense::hover());
     let p = ui.painter();
     p.rect_filled(rect, 2.0, theme::BG);
     // Scala in dB: -48 dB in fondo, 0 dB in cima. L'orecchio percepisce il

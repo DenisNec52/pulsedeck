@@ -15,7 +15,7 @@ use eframe::egui::{self, Color32, Sense, Stroke, pos2, vec2};
 ///
 /// La risposta egui del rotore.
 pub fn knob(ui: &mut egui::Ui, value: &mut f32, default: f32, label: &str, color: egui::Color32) -> egui::Response {
-    let (rect, mut response) = ui.allocate_exact_size(vec2(48.0, 62.0), Sense::click_and_drag());
+    let (rect, mut response) = ui.allocate_exact_size(vec2(42.0, 48.0), Sense::click_and_drag());
 
     if response.double_clicked() {
         *value = default;
@@ -44,8 +44,8 @@ pub fn knob(ui: &mut egui::Ui, value: &mut f32, default: f32, label: &str, color
     }
 
     let painter = ui.painter();
-    let center = pos2(rect.center().x, rect.top() + 24.0);
-    let radius = 18.0;
+    let center = pos2(rect.center().x, rect.top() + 19.0);
+    let radius = 14.0;
 
     // Cerchio di sfondo
     painter.circle_filled(center, radius, Color32::from_rgb(32, 39, 56));
@@ -53,8 +53,8 @@ pub fn knob(ui: &mut egui::Ui, value: &mut f32, default: f32, label: &str, color
     // Traccia dell'arco
     for i in 0..40 {
         let angle = (-135.0 + i as f32 * 7.5).to_radians();
-        let p1 = pos2(center.x + 20.0 * angle.sin(), center.y - 20.0 * angle.cos());
-        let p2 = pos2(center.x + 20.0 * (angle + 7.5_f32.to_radians()).sin(), center.y - 20.0 * (angle + 7.5_f32.to_radians()).cos());
+        let p1 = pos2(center.x + 16.0 * angle.sin(), center.y - 16.0 * angle.cos());
+        let p2 = pos2(center.x + 16.0 * (angle + 7.5_f32.to_radians()).sin(), center.y - 16.0 * (angle + 7.5_f32.to_radians()).cos());
         painter.line_segment([p1, p2], Stroke::new(3.0, Color32::from_rgb(55, 64, 86)));
     }
 
@@ -63,14 +63,14 @@ pub fn knob(ui: &mut egui::Ui, value: &mut f32, default: f32, label: &str, color
     let value_angle = (-135.0 + 270.0 * *value).to_radians();
     for i in 0..40 {
         let angle = default_angle + (value_angle - default_angle) * (i as f32 / 40.0);
-        let p1 = pos2(center.x + 20.0 * angle.sin(), center.y - 20.0 * angle.cos());
-        let p2 = pos2(center.x + 20.0 * (angle + 7.5_f32.to_radians()).sin(), center.y - 20.0 * (angle + 7.5_f32.to_radians()).cos());
+        let p1 = pos2(center.x + 16.0 * angle.sin(), center.y - 16.0 * angle.cos());
+        let p2 = pos2(center.x + 16.0 * (angle + 7.5_f32.to_radians()).sin(), center.y - 16.0 * (angle + 7.5_f32.to_radians()).cos());
         painter.line_segment([p1, p2], Stroke::new(3.0, color));
     }
 
     // Puntatore
     let pointer_angle = (-135.0 + 270.0 * *value).to_radians();
-    let pointer_end = pos2(center.x + 14.0 * pointer_angle.sin(), center.y - 14.0 * pointer_angle.cos());
+    let pointer_end = pos2(center.x + 11.0 * pointer_angle.sin(), center.y - 11.0 * pointer_angle.cos());
     painter.line_segment([center, pointer_end], Stroke::new(2.5, Color32::WHITE));
 
     // Etichetta

@@ -70,41 +70,33 @@ fn param_label(kind: FxKind) -> &'static str {
     }
 }
 
-/// Sampler: 8 pad (clic = suona, clic destro = carica un file), volume.
+/// Sampler: volume e 8 pad in fila (clic = suona, clic destro = carica un file).
+/// Va a capo da solo se la finestra è stretta.
 pub fn sampler_panel(app: &mut PulseDeckApp, ui: &mut egui::Ui) {
-    ui.add_space(6.0);
-    egui::Frame::new().fill(theme::BG).corner_radius(8.0).inner_margin(8.0).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("SAMPLER").strong().color(theme::TEXT_DIM));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let resp = ui.add(egui::Slider::new(&mut app.settings.sampler_volume, 0.0..=1.5).show_value(false));
-                if resp.changed() {
-                    let v = app.settings.sampler_volume;
-                    app.send(Command::SetSamplerVolume(v));
-                }
-                ui.label(RichText::new("vol").color(theme::TEXT_DIM));
-            });
-        });
-        egui::Grid::new("pads").spacing(vec2(4.0, 4.0)).show(ui, |ui| {
-            for p in 0..SAMPLER_PADS {
-                let name = &app.pad_names[p];
-                let short: String = name.chars().take(9).collect();
-                let text = RichText::new(format!("{}\n{short}", p + 1)).size(11.0);
-                let resp = ui
-                    .add(egui::Button::new(text).min_size(vec2(64.0, 40.0)).fill(theme::TRACK_BG))
-                    .on_hover_text(format!("{name}\nClic: suona (tasto {}) · Clic destro: carica un file", p + 1));
-                if resp.is_pointer_button_down_on() && resp.drag_started_by(egui::PointerButton::Primary) || resp.clicked() {
-                    app.send(Command::TriggerPad(p as u8));
-                }
-                if resp.secondary_clicked() {
-                    let ctx = ui.ctx().clone();
-                    app.load_pad_dialog(p, &ctx);
-                }
-                if p % 4 == 3 {
-                    ui.end_row();
-                }
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        ui.label(RichText::new("SAMPLER").strong().color(theme::TEXT_DIM));
+        ui.label(RichText::new("vol").color(theme::TEXT_DIM));
+        ui.spacing_mut().slider_width = 70.0;
+        let resp = ui.add(egui::Slider::new(&mut app.settings.sampler_volume, 0.0..=1.5).show_value(false));
+        if resp.changed() {
+            let v = app.settings.sampler_volume;
+            app.send(Command::SetSamplerVolume(v));
+        }
+        for p in 0..SAMPLER_PADS {
+            let name = &app.pad_names[p];
+            let short: String = name.chars().take(9).collect();
+            let text = RichText::new(format!("{}\n{short}", p + 1)).size(10.0);
+            let resp = ui
+                .add(egui::Button::new(text).min_size(vec2(66.0, 32.0)).fill(theme::TRACK_BG))
+                .on_hover_text(format!("{name}\nClic: suona (tasto {}) · Clic destro: carica un file", p + 1));
+            if resp.is_pointer_button_down_on() && resp.drag_started_by(egui::PointerButton::Primary) || resp.clicked() {
+                app.send(Command::TriggerPad(p as u8));
             }
-        });
+            if resp.secondary_clicked() {
+                let ctx = ui.ctx().clone();
+                app.load_pad_dialog(p, &ctx);
+            }
+        }
     });
 }
