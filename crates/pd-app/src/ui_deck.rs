@@ -27,7 +27,7 @@ const LOOP_SIZES: [(f32, &str); 9] =
     [(0.125, "1/8"), (0.25, "1/4"), (0.5, "1/2"), (1.0, "1"), (2.0, "2"), (4.0, "4"), (8.0, "8"), (16.0, "16"), (32.0, "32")];
 
 /// Altezza della colonna deck + effetti con le misure compatte.
-const DECK_MIN_H: f32 = 450.0;
+const DECK_MIN_H: f32 = 470.0;
 
 /// Istantanea dello stato audio del deck, letta una volta per frame.
 struct Snap {
@@ -170,7 +170,8 @@ fn waveforms(app: &mut PulseDeckApp, ui: &mut egui::Ui, idx: usize, s: &Snap, wa
             {
                 cmds.push(Command::Seek(id, f as f64 * s.dur));
             }
-            ui.add_space(10.0);
+            // Stessa altezza di waveform + panoramica: il layout non salta a brano caricato.
+            ui.add_space(30.0);
         }
     }
 }
