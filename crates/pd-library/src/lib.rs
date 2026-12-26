@@ -7,6 +7,7 @@
 //!   o riletti perché l'mtime è cambiato; i file illeggibili da lofty (es. mp3 corrotto)
 //!   vengono comunque inseriti con titolo di ripiego e durata 0, e contati anche in `failed`.
 
+pub mod m3u;
 mod schema;
 mod tags;
 
